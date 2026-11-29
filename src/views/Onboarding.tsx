@@ -262,17 +262,39 @@ export default function Onboarding({ onDone, editMode = false }: { onDone: () =>
 
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
-                <label className="label">Hours per week you can realistically study</label>
+                <label className="label" htmlFor="hours-per-week">
+                  Hours per week you can realistically study
+                </label>
                 <div className="flex items-center gap-3">
-                  <input type="range" min={2} max={30} step={1} value={hours} onChange={(e) => setHours(Number(e.target.value))} className="w-full accent-brand-500" />
+                  <input
+                    id="hours-per-week"
+                    type="range"
+                    min={2}
+                    max={30}
+                    step={1}
+                    value={hours}
+                    onChange={(e) => setHours(Number(e.target.value))}
+                    className="w-full accent-brand-500"
+                  />
                   <span className="w-16 shrink-0 text-right font-display font-bold text-white">{hours}h</span>
                 </div>
                 <p className="mt-2 text-xs text-slate-500">Be honest. A 30h plan you abandon is worse than a 6h plan you finish.</p>
               </div>
               <div>
-                <label className="label">Timeline to become job-ready</label>
+                <label className="label" htmlFor="timeline-weeks">
+                  Timeline to become job-ready
+                </label>
                 <div className="flex items-center gap-3">
-                  <input type="range" min={4} max={24} step={1} value={weeks} onChange={(e) => setWeeks(Number(e.target.value))} className="w-full accent-brand-500" />
+                  <input
+                    id="timeline-weeks"
+                    type="range"
+                    min={4}
+                    max={24}
+                    step={1}
+                    value={weeks}
+                    onChange={(e) => setWeeks(Number(e.target.value))}
+                    className="w-full accent-brand-500"
+                  />
                   <span className="w-16 shrink-0 text-right font-display font-bold text-white">{weeks}w</span>
                 </div>
                 <p className="mt-2 text-xs text-slate-500">Most students need 12–16 weeks to be interview-ready.</p>

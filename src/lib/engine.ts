@@ -288,8 +288,14 @@ function buildPortfolioRoadmap(profile: Profile, career: Career, gaps: Gap[], to
   const projects = recommendProjects(career.id, profile).slice(0, 2);
   const half = Math.max(1, Math.round(totalWeeks / 2));
 
-  const proofTasks: Task[] = skills.slice(0, 2).map((id, i) =>
-    makeTask(career.id, 0, i, 0, "build", SKILL_MAP[id]?.name ?? id, id, 1 + i * 2)
+  // Every task is clamped inside its own phase's week span: a 4-week plan must not
+  // schedule proof work in week 5, and a short timeline must not double-book a week.
+  const proofSkills = skills.slice(0, 2);
+  const proofSlotCount = proofSkills.length + 1; // + the case-study task below
+  const proofWeek = (i: number) => 1 + Math.min(half - 1, Math.floor((i / proofSlotCount) * half));
+
+  const proofTasks: Task[] = proofSkills.map((id, i) =>
+    makeTask(career.id, 0, i, 0, "build", SKILL_MAP[id]?.name ?? id, id, proofWeek(i))
   );
   proofTasks.push({
     id: `${career.id}-p0-portfolio`,
@@ -297,10 +303,14 @@ function buildPortfolioRoadmap(profile: Profile, career: Career, gaps: Gap[], to
     detail: `Pick your strongest project (${projects[0]?.title ?? "any shipped build"}), write problem → approach → trade-off → result, and put it at the top of your résumé and portfolio.`,
     skillId: skills[0] ?? career.skills[0].id,
     type: "build",
-    week: Math.min(totalWeeks, 3),
+    week: proofWeek(proofSkills.length),
     xp: 80,
     hours: 5,
   });
+
+  const interviewStart = half + 1;
+  const interviewSpan = Math.max(1, totalWeeks - half);
+  const interviewWeek = (i: number) => interviewStart + Math.min(interviewSpan - 1, Math.floor((i / 3) * interviewSpan));
 
   const interviewTasks: Task[] = [
     {
@@ -309,7 +319,7 @@ function buildPortfolioRoadmap(profile: Profile, career: Career, gaps: Gap[], to
       detail: "Every bullet becomes: built X using Y, which achieved Z. No responsibilities, only results. Keep it to one page.",
       skillId: skills[0] ?? career.skills[0].id,
       type: "practice",
-      week: half,
+      week: interviewWeek(0),
       xp: 50,
       hours: 3,
     },
@@ -319,7 +329,7 @@ function buildPortfolioRoadmap(profile: Profile, career: Career, gaps: Gap[], to
       detail: `Use the questions in Interview Prep for ${career.title}. Record yourself, watch it back, and fix one thing each round.`,
       skillId: "communication",
       type: "practice",
-      week: Math.min(totalWeeks, half + 2),
+      week: interviewWeek(1),
       xp: 70,
       hours: 4,
     },
@@ -329,40 +339,72 @@ function buildPortfolioRoadmap(profile: Profile, career: Career, gaps: Gap[], to
       detail: "Track them in a sheet. Prioritise referrals over cold applications — one warm intro beats twenty portals.",
       skillId: "communication",
       type: "build",
-      week: totalWeeks,
+      week: interviewWeek(2),
       xp: 90,
       hours: 4,
     },
   ];
 
+  // Same budget rule as the learning plan: never schedule more hours than the student
+  // actually has. Priority is proof of work, then résumé, applications, mocks, extra builds.
+  const hoursPerWeek = clamp(Math.round(profile.hoursPerWeek || 8), 2, 40);
+  const budgetHours = totalWeeks * hoursPerWeek;
+  const priority = [
+    proofTasks[proofTasks.length - 1], // case study
+    interviewTasks[0], // résumé
+    interviewTasks[2], // applications
+    interviewTasks[1], // mocks
+    ...proofTasks.slice(0, -1), // extra skill builds
+  ];
+  let spent = 0;
+  const chosen = new Set<string>();
+  for (const task of priority) {
+    if (!task || spent + task.hours > budgetHours) continue;
+    spent += task.hours;
+    chosen.add(task.id);
+  }
+
+  const keptProof = proofTasks.filter((t) => chosen.has(t.id));
+  const keptInterview = interviewTasks.filter((t) => chosen.has(t.id));
+  const trimmed = keptProof.length + keptInterview.length < proofTasks.length + interviewTasks.length;
+
+  const phases: Phase[] = [];
+  if (keptProof.length) {
+    phases.push({
+      index: phases.length,
+      title: "Portfolio proof",
+      startWeek: 1,
+      endWeek: keptInterview.length ? half : totalWeeks,
+      focusSkills: skills,
+      outcome: "One project that a recruiter can click and understand in 60 seconds.",
+      milestoneProjectId: projects[0]?.id ?? null,
+      tasks: keptProof,
+    });
+  }
+  if (keptInterview.length) {
+    phases.push({
+      index: phases.length,
+      title: "Interview readiness",
+      startWeek: half + 1,
+      endWeek: totalWeeks,
+      focusSkills: ["communication"],
+      outcome: "You can explain your work clearly and you are actually in pipelines.",
+      milestoneProjectId: null,
+      tasks: keptInterview,
+    });
+  }
+
   return {
     careerId: career.id,
     totalWeeks,
-    hoursPerWeek: profile.hoursPerWeek,
+    hoursPerWeek,
     generatedBy: "engine",
-    summary: `You already meet the core bar for ${career.title} (${readinessScore(profile, career)}% readiness), so this plan is not more tutorials — it is proof and interviews. Ship one case study, fix your résumé, rehearse out loud, then apply.`,
-    phases: [
-      {
-        index: 0,
-        title: "Portfolio proof",
-        startWeek: 1,
-        endWeek: half,
-        focusSkills: skills,
-        outcome: "One project that a recruiter can click and understand in 60 seconds.",
-        milestoneProjectId: projects[0]?.id ?? null,
-        tasks: proofTasks,
-      },
-      {
-        index: 1,
-        title: "Interview readiness",
-        startWeek: half + 1,
-        endWeek: totalWeeks,
-        focusSkills: ["communication"],
-        outcome: "You can explain your work clearly and you are actually in pipelines.",
-        milestoneProjectId: null,
-        tasks: interviewTasks,
-      },
-    ],
+    summary:
+      `You already meet the core bar for ${career.title} (${readinessScore(profile, career)}% readiness), so this plan is not more tutorials — it is proof and interviews. Ship one case study, fix your résumé, rehearse out loud, then apply.` +
+      (trimmed
+        ? ` Your ${hoursPerWeek}h/week budget leaves no room for the rest, so those tasks are deliberately left out.`
+        : ""),
+    phases,
   };
 }
 
@@ -394,7 +436,9 @@ export function buildRoadmap(profile: Profile, career: Career): Roadmap {
     buckets[Math.min(phaseCount - 1, Math.floor((i / focus.length) * phaseCount))].push(gap);
   });
 
-  const weeksPerPhase = Math.max(1, Math.round(totalWeeks / phaseCount));
+  // Floor, not round: rounding up here used to push the last phase past the plan's end
+  // (a 6-week plan with 4 phases produced a "week 7–6" phase).
+  const weeksPerPhase = Math.max(1, Math.floor(totalWeeks / phaseCount));
   const phases: Phase[] = [];
 
   buckets.forEach((bucket, idx) => {
@@ -436,51 +480,82 @@ export function buildRoadmap(profile: Profile, career: Career): Roadmap {
   // If the plan leaves most of the budget unused (an advanced student with one small gap),
   // spend it on proof and interviews instead of pretending they need more tutorials.
   if (estimated < budgetHours * 0.5) {
-    const lastEnd = phases[phases.length - 1]?.endWeek ?? 1;
-    const fromWeek = Math.min(totalWeeks, lastEnd + 1);
     const proofs = recommendProjects(career.id, profile);
-    phases.push({
-      index: phases.length,
-      title: "Proof & interview readiness",
-      startWeek: fromWeek,
-      endWeek: totalWeeks,
-      focusSkills: ["communication"],
-      outcome: "Your work is visible and explainable, and you are actually in hiring pipelines.",
-      milestoneProjectId: proofs[0]?.id ?? null,
-      tasks: [
-        {
-          id: `${career.id}-proof-case`,
-          title: "Publish one project as a case study",
-          detail: `Write problem → approach → trade-off → result for ${proofs[0]?.title ?? "your best project"}. Put it at the top of your résumé and portfolio.`,
-          skillId: career.skills[0].id,
-          type: "build",
-          week: fromWeek,
-          xp: 80,
-          hours: 5,
-        },
-        {
-          id: `${career.id}-proof-mocks`,
-          title: "Run 3 mock interviews out loud",
-          detail: `Use the question bank in Interview Prep for ${career.title}. Record yourself, watch it back, fix one thing each round.`,
-          skillId: "communication",
-          type: "practice",
-          week: Math.min(totalWeeks, fromWeek + 1),
-          xp: 70,
-          hours: 4,
-        },
-        {
-          id: `${career.id}-proof-apply`,
-          title: "Apply to 10 realistic roles",
-          detail: "Track them in a sheet. Prioritise referrals over cold applications — one warm intro beats twenty portals.",
-          skillId: "communication",
-          type: "build",
-          week: totalWeeks,
-          xp: 90,
-          hours: 4,
-        },
-      ],
-    });
-    estimated = phases.reduce((s, p) => s + p.tasks.reduce((a, t) => a + t.hours, 0), 0);
+    const proofCandidates: Task[] = [
+      {
+        id: `${career.id}-proof-case`,
+        title: "Publish one project as a case study",
+        detail: `Write problem → approach → trade-off → result for ${proofs[0]?.title ?? "your best project"}. Put it at the top of your résumé and portfolio.`,
+        skillId: career.skills[0].id,
+        type: "build",
+        week: 1,
+        xp: 80,
+        hours: 5,
+      },
+      {
+        id: `${career.id}-proof-mocks`,
+        title: "Run 3 mock interviews out loud",
+        detail: `Use the question bank in Interview Prep for ${career.title}. Record yourself, watch it back, fix one thing each round.`,
+        skillId: "communication",
+        type: "practice",
+        week: 1,
+        xp: 70,
+        hours: 4,
+      },
+      {
+        id: `${career.id}-proof-apply`,
+        title: "Apply to 10 realistic roles",
+        detail: "Track them in a sheet. Prioritise referrals over cold applications — one warm intro beats twenty portals.",
+        skillId: "communication",
+        type: "build",
+        week: 1,
+        xp: 90,
+        hours: 4,
+      },
+    ];
+
+    // Only spend time that is actually left in the budget. A 2h/week learner on a
+    // 12-week plan has no room for 13 extra hours of proof work, so skip what won't fit.
+    let remaining = Math.max(0, budgetHours - estimated);
+    const proofTasks: Task[] = [];
+    for (const task of proofCandidates) {
+      if (task.hours > remaining) continue;
+      remaining -= task.hours;
+      proofTasks.push(task);
+    }
+
+    if (proofTasks.length) {
+      const last = phases[phases.length - 1];
+      const lastEnd = last?.endWeek ?? 0;
+      const freeWeeks = totalWeeks - lastEnd;
+
+      if (freeWeeks >= 2) {
+        // A real proof phase gets its own weeks — it never sits on top of the skill phase.
+        const fromWeek = lastEnd + 1;
+        proofTasks.forEach((task, i) => {
+          task.week = fromWeek + Math.min(freeWeeks - 1, Math.floor((i / 3) * freeWeeks));
+        });
+        phases.push({
+          index: phases.length,
+          title: "Proof & interview readiness",
+          startWeek: fromWeek,
+          endWeek: totalWeeks,
+          focusSkills: ["communication"],
+          outcome: "Your work is visible and explainable, and you are actually in hiring pipelines.",
+          milestoneProjectId: proofs[0]?.id ?? null,
+          tasks: proofTasks,
+        });
+      } else if (last) {
+        // No spare weeks (a very short plan): fold the proof tasks into the last phase
+        // instead of inventing a phase that overlaps it.
+        const span = Math.max(1, last.endWeek - last.startWeek + 1);
+        proofTasks.forEach((task, i) => {
+          task.week = last.startWeek + Math.min(span - 1, Math.floor((i / 3) * span));
+        });
+        last.tasks.push(...proofTasks);
+      }
+      estimated = phases.reduce((s, p) => s + p.tasks.reduce((a, t) => a + t.hours, 0), 0);
+    }
   }
 
   const names = focus.slice(0, 3).map((g) => g.skill.name);

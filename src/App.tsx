@@ -59,6 +59,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen md:flex">
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
       {/* Sidebar */}
       <aside className="sticky top-0 z-30 border-b border-white/10 bg-ink-950/85 backdrop-blur md:h-screen md:w-64 md:shrink-0 md:border-b-0 md:border-r">
         <div className="flex items-center justify-between px-5 py-4 md:block">
@@ -79,11 +82,15 @@ export default function App() {
           </div>
         </div>
 
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:gap-1 md:overflow-visible md:px-3 md:pb-0">
+        <nav
+          aria-label="Main"
+          className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:gap-1 md:overflow-visible md:px-3 md:pb-0"
+        >
           {NAV.map((item) => (
             <button
               key={item.id}
               onClick={() => setTab(item.id)}
+              aria-current={tab === item.id ? "page" : undefined}
               className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition md:w-full ${
                 tab === item.id
                   ? "bg-brand-500/15 text-white ring-1 ring-inset ring-brand-500/30"
@@ -128,7 +135,7 @@ export default function App() {
       </aside>
 
       {/* Main */}
-      <main className="min-w-0 flex-1">
+      <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 md:py-8">
           {tab === "dashboard" && <Dashboard go={setTab} onEdit={() => setEditing(true)} />}
           {tab === "explore" && <Explore go={setTab} />}

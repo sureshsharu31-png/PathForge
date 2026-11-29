@@ -1,0 +1,9 @@
+node_modules
+dist
+files/
+worker/bundle.js
+.env
+.env.local
+.DS_Store
+*.log
+.wrangler

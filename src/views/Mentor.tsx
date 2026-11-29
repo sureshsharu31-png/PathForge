@@ -57,7 +57,12 @@ export default function Mentor() {
       </div>
 
       <Card className="flex h-[62vh] min-h-[420px] flex-col !p-0">
-        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        <div
+          role="log"
+          aria-live="polite"
+          aria-label="Conversation with your career mentor"
+          className="flex-1 space-y-4 overflow-y-auto p-4"
+        >
           {messages.length === 0 && (
             <div className="mx-auto max-w-lg py-6 text-center">
               <div className="text-3xl">✳</div>
@@ -119,6 +124,7 @@ export default function Mentor() {
           >
             <input
               className="input !py-2.5"
+              aria-label="Message your career mentor"
               placeholder="Ask about your roadmap, projects, interviews…"
               value={input}
               onChange={(e) => setInput(e.target.value)}
