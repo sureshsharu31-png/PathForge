@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { DOMAINS, INTERESTS, SKILLS } from "../data/catalog";
+import { CAREER_MAP, DOMAINS, INTERESTS, SKILLS } from "../data/catalog";
 import { buildRoadmap, levelLabel, matchCareers } from "../lib/engine";
 import type { Profile } from "../lib/engine";
 import { useApp } from "../lib/store";
@@ -18,7 +18,7 @@ const EDUCATION = [
 const YEARS = ["1st year", "2nd year", "3rd year", "4th year", "Graduated", "Working professional"];
 
 export default function Onboarding({ onDone, editMode = false }: { onDone: () => void; editMode?: boolean }) {
-  const { state, saveProfile, setSkill, setTargetCareer, setRoadmap } = useApp();
+  const { state, saveProfile, saveSkills, setTargetCareer, setRoadmap } = useApp();
   const [step, setStep] = useState(0);
   const [name, setName] = useState(state.profile.name);
   const [education, setEducation] = useState(state.profile.education || EDUCATION[0]);
@@ -28,6 +28,8 @@ export default function Onboarding({ onDone, editMode = false }: { onDone: () =>
   const [hours, setHours] = useState(state.profile.hoursPerWeek);
   const [weeks, setWeeks] = useState(state.profile.timelineWeeks);
   const [careerId, setCareerId] = useState<string | null>(state.profile.targetCareerId);
+  // Skills are staged locally so "Cancel" in edit mode cannot silently change the profile.
+  const [skills, setLocalSkills] = useState<Record<string, number>>(state.profile.skills);
 
   const draft: Profile = useMemo(
     () => ({ ...state.profile, name, education, year, interests, goalText, hoursPerWeek: hours, timelineWeeks: weeks }),
@@ -35,22 +37,38 @@ export default function Onboarding({ onDone, editMode = false }: { onDone: () =>
   );
 
   const matches = useMemo(() => matchCareers(draft).slice(0, 4), [draft]);
-  const skillCount = Object.values(state.profile.skills).filter((v) => v > 0).length;
+  const skillCount = Object.values(skills).filter((v) => v > 0).length;
 
   const toggleInterest = (i: string) =>
     setInterests((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]));
 
   const cycleSkill = (id: string) => {
-    const cur = state.profile.skills[id] ?? 0;
-    const next = cur === 0 ? 1 : cur <= 1 ? 3 : cur <= 3 ? 5 : 0;
-    setSkill(id, next);
+    setLocalSkills((cur) => {
+      const level = cur[id] ?? 0;
+      const next = level === 0 ? 1 : level <= 1 ? 3 : level <= 3 ? 5 : 0;
+      return { ...cur, [id]: next };
+    });
   };
 
   const steps = ["About you", "Interests", "Your skills", "Your goal"];
 
   const finish = () => {
-    saveProfile({
+    const finalProfile: Profile = {
+      ...state.profile,
       name: name.trim() || "Student",
+      education,
+      year,
+      interests,
+      goalText,
+      skills,
+      hoursPerWeek: hours,
+      timelineWeeks: weeks,
+      targetCareerId: careerId,
+      onboarded: true,
+    };
+
+    saveProfile({
+      name: finalProfile.name,
       education,
       year,
       interests,
@@ -59,7 +77,13 @@ export default function Onboarding({ onDone, editMode = false }: { onDone: () =>
       timelineWeeks: weeks,
       onboarded: true,
     });
+    saveSkills(skills);
     setTargetCareer(careerId);
+
+    // Rebuild whenever the profile changes, so an edited timeline or skill level is
+    // reflected in the plan immediately instead of leaving a stale roadmap behind.
+    const career = careerId ? CAREER_MAP[careerId] : null;
+    setRoadmap(career ? buildRoadmap(finalProfile, career) : null);
     onDone();
   };
 
@@ -109,7 +133,13 @@ export default function Onboarding({ onDone, editMode = false }: { onDone: () =>
             </div>
             <div>
               <label className="label">Your name</label>
-              <input className="input" placeholder="e.g. Aditi Sharma" value={name} onChange={(e) => setName(e.target.value)} />
+              <input
+                className="input"
+                placeholder="e.g. Aditi Sharma"
+                maxLength={60}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
             </div>
             <div>
               <label className="label">What are you studying?</label>
@@ -169,6 +199,7 @@ export default function Onboarding({ onDone, editMode = false }: { onDone: () =>
               <input
                 className="input"
                 placeholder="e.g. building AI products, or honestly — I have no idea yet"
+                maxLength={160}
                 value={goalText}
                 onChange={(e) => setGoalText(e.target.value)}
               />
@@ -200,11 +231,12 @@ export default function Onboarding({ onDone, editMode = false }: { onDone: () =>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {domainSkills.map((s) => {
-                        const lvl = state.profile.skills[s.id] ?? 0;
+                        const lvl = skills[s.id] ?? 0;
                         return (
                           <button
                             key={s.id}
                             onClick={() => cycleSkill(s.id)}
+                            aria-pressed={lvl > 0}
                             className={`rounded-lg border px-3 py-1.5 text-xs transition ${
                               lvl === 0
                                 ? "border-white/10 bg-white/[0.03] text-slate-400 hover:bg-white/10"
@@ -325,19 +357,7 @@ export default function Onboarding({ onDone, editMode = false }: { onDone: () =>
             Continue →
           </button>
         ) : (
-          <button
-            className="btn-primary"
-            onClick={() => {
-              finish();
-              if (careerId) {
-                const career = matches.find((m) => m.career.id === careerId)?.career;
-                if (career) {
-                  const p: Profile = { ...draft, targetCareerId: careerId, onboarded: true };
-                  setRoadmap(buildRoadmap(p, career));
-                }
-              }
-            }}
-          >
+          <button className="btn-primary" onClick={finish}>
             {editMode ? "Save changes" : "Build my career plan ✦"}
           </button>
         )}

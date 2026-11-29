@@ -180,6 +180,75 @@ const totalTasks = (s3?.roadmap?.phases || []).reduce((n, p) => n + p.tasks.leng
 const done = s3?.progress?.completedTasks?.length || 0;
 pass("completed tasks never exceed roadmap tasks", done <= totalTasks, `done=${done} total=${totalTasks}`);
 
+/* ---------------- 9. edit profile: cancel must not leak skill taps ---------------- */
+await click("Dashboard");
+const skillsBefore = JSON.stringify(state()?.profile?.skills || {});
+await click("Edit profile", null, 200);
+pass("edit profile opens", text().includes("Edit profile"));
+await click("Continue", null, 120);
+await click("Continue", null, 120);
+pass("edit reaches the skills step", text().includes("already know"));
+await click("Python", null, 80);
+await click("Cancel", null, 250);
+pass("cancel discards staged skill edits", JSON.stringify(state()?.profile?.skills || {}) === skillsBefore);
+pass("cancel returns to the dashboard", text().includes("readiness"));
+
+/* ---------------- 10. edit profile: save rebuilds the plan ---------------- */
+await click("Edit profile", null, 200);
+await click("Continue", null, 120);
+await click("Continue", null, 120);
+await click("Python", null, 80);
+await click("Continue", null, 120);
+pass("edit reaches the goal step", text().includes("Save changes"));
+await click("Save changes", null, 500);
+const s4 = state();
+pass("saved edit commits the skill change", JSON.stringify(s4?.profile?.skills || {}) !== skillsBefore);
+pass(
+  "saved edit rebuilds the roadmap",
+  Boolean(s4?.roadmap) && s4?.roadmap?.careerId === s4?.profile?.targetCareerId,
+  `career=${s4?.roadmap?.careerId}`
+);
+
+/* ---------------- 11. milestone completion ---------------- */
+await click("Roadmap", null, 300);
+const projectsBefore = (state()?.progress?.completedProjects || []).length;
+const milestoneClicked = await click("Mark milestone", null, 250);
+pass("phase milestone offers completion", milestoneClicked);
+if (milestoneClicked) {
+  pass("milestone completion persists", (state()?.progress?.completedProjects || []).length === projectsBefore + 1);
+}
+
+/* ---------------- 12. reload: data survives a refresh ---------------- */
+const savedState = w.localStorage.getItem("pathforge.state.v1");
+const vc2 = new VirtualConsole();
+const consoleErrors2 = [];
+vc2.on("jsdomError", (e) => consoleErrors2.push("jsdomError: " + e.message));
+vc2.on("error", (...a) => consoleErrors2.push("console.error: " + a.join(" ")));
+const dom2 = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
+  url: "http://localhost/",
+  pretendToBeVisual: true,
+  virtualConsole: vc2,
+});
+const w2 = dom2.window;
+w2.localStorage.setItem("pathforge.state.v1", savedState);
+for (const k of [
+  "window", "document", "navigator", "localStorage", "Node", "HTMLElement", "Element",
+  "Event", "CustomEvent", "MouseEvent", "KeyboardEvent", "getComputedStyle",
+  "requestAnimationFrame", "cancelAnimationFrame", "SVGElement", "MutationObserver", "FormData",
+]) {
+  try { globalThis[k] = w2[k]; } catch {}
+}
+w2.Element.prototype.scrollIntoView = () => {};
+const bundleSource = fs.readFileSync(path.join("dist/assets", file), "utf8");
+fs.writeFileSync("/tmp/bundle-e2e-reload.mjs", bundleSource);
+await import(`/tmp/bundle-e2e-reload.mjs?reload=${Date.now()}`);
+await wait(500);
+const root2 = w2.document.getElementById("root");
+const text2 = root2.textContent || "";
+pass("profile and progress survive a reload", text2.includes("Aditi") && text2.includes("readiness"));
+pass("reload does not restart onboarding", !text2.includes("Let's start with you"));
+pass("reload keeps the generated roadmap", text2.includes("week 1 of") || text2.includes("roadmap"));
+
 console.log(results.join("\n"));
 const failed = results.filter((r) => r.startsWith("FAIL"));
 console.log(`\n${results.length - failed.length}/${results.length} passed`);

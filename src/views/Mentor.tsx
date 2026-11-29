@@ -22,6 +22,7 @@ export default function Mentor() {
 
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [fellBack, setFellBack] = useState(false);
   const bottom = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -39,6 +40,7 @@ export default function Mentor() {
     const res = await aiMentor(history, profile, career, readiness, gaps.filter((g) => g.gap > 0).slice(0, 4).map((g) => g.skill.name));
 
     const reply = res?.reply || offlineMentor(message, profile, career, gaps);
+    setFellBack(!res?.reply && state.aiEnabled);
     addMessage({ role: "assistant", content: reply });
     setBusy(false);
   };
@@ -55,6 +57,12 @@ export default function Mentor() {
         </div>
         <Badge tone={state.aiEnabled ? "good" : "warn"}>{state.aiEnabled ? "LLM connected" : "Offline mentor mode"}</Badge>
       </div>
+
+      {fellBack && (
+        <p className="rounded-lg border border-amber/25 bg-amber/5 px-3 py-2 text-[11px] text-amber">
+          The live model did not answer, so this reply came from the offline mentor. Your profile and progress are unaffected.
+        </p>
+      )}
 
       <Card className="flex h-[62vh] min-h-[420px] flex-col !p-0">
         <div
@@ -126,6 +134,7 @@ export default function Mentor() {
               className="input !py-2.5"
               aria-label="Message your career mentor"
               placeholder="Ask about your roadmap, projects, interviews…"
+              maxLength={600}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               disabled={busy}

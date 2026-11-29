@@ -24,6 +24,7 @@ export default function Dashboard({ go, onEdit }: { go: (t: Tab) => void; onEdit
   useEffect(() => {
     let alive = true;
     if (!career) return;
+    setInsight(null);
     setInsightLoading(true);
     aiInsight(profile, career, readiness, gaps)
       .then((r) => {
@@ -96,7 +97,7 @@ export default function Dashboard({ go, onEdit }: { go: (t: Tab) => void; onEdit
           </div>
           <div className="min-w-0 flex-1">
             <div className="mb-1 flex items-center gap-2">
-              <Badge tone="brand">{state.aiEnabled ? "AI insight" : "Engine insight"}</Badge>
+              <Badge tone="brand">{insight ? "AI insight" : "Engine insight"}</Badge>
               {insightLoading && <Spinner />}
             </div>
             <p className="text-sm leading-relaxed text-slate-200">{insight || engineInsight}</p>

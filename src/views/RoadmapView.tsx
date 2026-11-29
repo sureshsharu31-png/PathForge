@@ -7,7 +7,7 @@ import { useApp } from "../lib/store";
 import { Badge, Bar, Card, EmptyState, SectionHeader, Spinner } from "../components/ui";
 
 export default function RoadmapView({ go }: { go: (t: Tab) => void }) {
-  const { state, setRoadmap, toggleTask } = useApp();
+  const { state, setRoadmap, toggleTask, completeProject } = useApp();
   const { profile, roadmap, progress } = state;
   const career = profile.targetCareerId ? CAREER_MAP[profile.targetCareerId] : null;
   const [loading, setLoading] = useState(false);
@@ -84,8 +84,8 @@ export default function RoadmapView({ go }: { go: (t: Tab) => void }) {
           title="No plan generated yet"
           body="Generate a roadmap from your current skills. It takes about a second with the built-in engine, or a few seconds with AI."
           action={
-            <button className="btn-primary" onClick={generateWithAI}>
-              Generate my roadmap ✦
+            <button className="btn-primary" onClick={allocate}>
+              Build my plan now
             </button>
           }
         />
@@ -119,6 +119,7 @@ export default function RoadmapView({ go }: { go: (t: Tab) => void }) {
               const phaseDone = phase.tasks.filter((t) => progress.completedTasks.includes(t.id)).length;
               const milestone = phase.milestoneProjectId ? PROJECTS.find((p) => p.id === phase.milestoneProjectId) : null;
               const isCurrent = week >= phase.startWeek && week <= phase.endWeek;
+              const milestoneDone = milestone ? progress.completedProjects.includes(milestone.id) : false;
               return (
                 <Card key={phase.index} className={isCurrent ? "border-brand-500/40 bg-brand-500/[0.04]" : ""}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -198,9 +199,17 @@ export default function RoadmapView({ go }: { go: (t: Tab) => void }) {
                         <div className="text-sm font-semibold text-white">{milestone.title}</div>
                         <div className="text-xs text-slate-400">{milestone.stack.join(" · ")} · {milestone.hours}</div>
                       </div>
-                      <button className="btn-ghost !py-1.5 !text-xs" onClick={() => go("projects")}>
-                        View project →
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          className={`btn-ghost !py-1.5 !text-xs ${milestoneDone ? "!border-mint/40 !text-mint" : ""}`}
+                          onClick={() => milestone && completeProject(milestone.id)}
+                        >
+                          {milestoneDone ? "✓ Milestone done" : "Mark milestone done"}
+                        </button>
+                        <button className="btn-ghost !py-1.5 !text-xs" onClick={() => go("projects")}>
+                          View project →
+                        </button>
+                      </div>
                     </div>
                   )}
                 </Card>

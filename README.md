@@ -69,7 +69,7 @@ Then it keeps going:
 
 ## 🤖 AI integration (and the tools used)
 
-**Model providers supported:** Google **Gemini** (`gemini-2.0-flash`) or **OpenAI** (`gpt-4o-mini`) — whichever key is present. Configured via env vars, called server-side only; the key is never exposed to the browser.
+**Model providers supported:** Google **Gemini** (`gemini-3.5-flash-lite` by default, automatic fallback to `gemini-3.6-flash` under load, overridable via `GEMINI_MODEL`) or **OpenAI** (`gpt-4o-mini`) — whichever key is present. Configured via env vars, called server-side only; the key is never exposed to the browser.
 
 **Three meaningful AI surfaces:**
 
@@ -162,6 +162,22 @@ gap priority = (required − yourLevel) × importance
 The roadmap then sorts gaps by priority, groups them into 2–5 phases (max 2 focus skills per phase, foundations first), spreads their weeks across your timeline, and emits learn → practice → build tasks per skill.
 
 ---
+
+## ✅ Verification
+
+Everything below runs locally and needs no API key:
+
+```bash
+npm run build      # TypeScript + production bundle
+npm run test:e2e   # 41 UI flows: onboarding → assessment → roadmap → edit → reload
+npm run test:data  # catalogue integrity + 60 generated roadmaps checked
+npm run test:ai    # hostile model output cannot break the roadmap
+npm run test:api   # proxy routing, origin guard, malformed/oversized bodies
+npm run test:phase # 336 timeline/budget combinations
+npm run test:all   # all of the above
+```
+
+What is **not** verified in this repo: the quality of live model output (no key is configured here) and the desktop/mobile rendering beyond a 432px phone-width pass. The AI path is exercised against a stubbed provider only.
 
 ## 📌 Assumptions & scope
 

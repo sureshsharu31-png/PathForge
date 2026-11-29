@@ -1,6 +1,8 @@
 node_modules
 dist
 files/
+audit/.tmp/
+audit-shots/
 worker/bundle.js
 .env
 .env.local

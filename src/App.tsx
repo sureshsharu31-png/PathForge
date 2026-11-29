@@ -142,7 +142,7 @@ export default function App() {
           {tab === "assess" && <Assess />}
           {tab === "roadmap" && <RoadmapView go={setTab} />}
           {tab === "projects" && <Projects />}
-          {tab === "interview" && <Interview />}
+          {tab === "interview" && <Interview go={setTab} />}
           {tab === "mentor" && <Mentor />}
         </div>
       </main>

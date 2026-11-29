@@ -5,7 +5,7 @@ import type { Tab } from "../App";
 import { useApp } from "../lib/store";
 import { Badge, Card, EmptyState, SectionHeader } from "../components/ui";
 
-export default function Interview({ }: { go?: (t: Tab) => void }) {
+export default function Interview({ go }: { go: (t: Tab) => void }) {
   const { state } = useApp();
   const career = state.profile.targetCareerId ? CAREER_MAP[state.profile.targetCareerId] : null;
   const prep = career ? INTERVIEW_PREP[career.id] : null;
@@ -16,6 +16,11 @@ export default function Interview({ }: { go?: (t: Tab) => void }) {
       <EmptyState
         title="Interview prep needs a target role"
         body="Pick a career path and this page fills with the exact interview rounds, questions and free resources for that role."
+        action={
+          <button className="btn-primary" onClick={() => go("explore")}>
+            Choose a career
+          </button>
+        }
       />
     );
   }

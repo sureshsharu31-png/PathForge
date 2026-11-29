@@ -51,6 +51,7 @@ type Ctx = {
   state: AppState;
   saveProfile: (p: Partial<Profile>) => void;
   setSkill: (id: string, level: number) => void;
+  saveSkills: (skills: Record<string, number>) => void;
   setTargetCareer: (id: string | null) => void;
   setRoadmap: (r: Roadmap | null) => void;
   toggleTask: (taskId: string, xp: number) => void;
@@ -87,6 +88,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setState((s) => ({ ...s, profile: { ...s.profile, ...p }, progress: { ...s.progress, sessions: [...new Set([...s.progress.sessions, ...touch()])] } })),
       setSkill: (id, level) =>
         setState((s) => ({ ...s, profile: { ...s.profile, skills: { ...s.profile.skills, [id]: level } } })),
+      saveSkills: (skills) =>
+        setState((s) => ({ ...s, profile: { ...s.profile, skills: { ...skills } } })),
       setTargetCareer: (id) =>
         setState((s) => ({ ...s, profile: { ...s.profile, targetCareerId: id }, roadmap: s.profile.targetCareerId === id ? s.roadmap : null })),
       // A new plan invalidates old task progress — otherwise the progress bar counts

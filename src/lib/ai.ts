@@ -1,5 +1,5 @@
-import type { Career } from "../data/catalog";
-import type { Gap, Profile, Roadmap } from "./engine";
+import { SKILL_MAP, type Career } from "../data/catalog";
+import type { Gap, Profile, Roadmap, Task } from "./engine";
 
 export type AIStatus = { ai: boolean; provider: string | null; model: string | null };
 
@@ -93,50 +93,137 @@ export async function aiInsight(profile: Profile, career: Career, readiness: num
   });
 }
 
-/** Merge an AI roadmap into our typed shape, falling back on bad data. */
+/**
+ * Merge an AI roadmap into our typed shape. Model output is untrusted data:
+ * phases are clamped into the timeline and cannot overlap, unknown skill ids are
+ * replaced, duplicate tasks dropped, tasks are capped to the stated hours budget,
+ * and every phase keeps at least one build task. Anything unusable falls back.
+ */
 export function mergeAIRoadmap(raw: AIRoadmap, career: Career, fallback: Roadmap): Roadmap {
-  if (!raw || !Array.isArray(raw.phases) || raw.phases.length === 0) return fallback;
+  const input = raw && Array.isArray(raw.phases) ? raw.phases : [];
+  if (!input.length) return fallback;
 
-  const phases = raw.phases
-    .filter((p) => Array.isArray(p.tasks) && p.tasks.length > 0)
-    .map((p, idx) => {
-      const tasks = p.tasks.slice(0, 10).map((t, tIdx) => {
-        const type = (["learn", "practice", "build"].includes(String(t.type)) ? t.type : "learn") as
-          | "learn"
-          | "practice"
-          | "build";
-        return {
-          id: `${career.id}-ai-p${idx}-t${tIdx}`,
-          title: String(t.title || "Untitled task"),
-          detail: String(t.detail || ""),
-          skillId: String(t.skillId || p.focusSkills?.[0] || career.skills[0].id),
-          type,
-          week: Number.isFinite(Number(t.week)) ? Number(t.week) : Number(p.startWeek) || 1,
-          xp: Number.isFinite(Number(t.xp)) ? Number(t.xp) : 30,
-          hours: type === "build" ? 6 : type === "practice" ? 2 : 3,
-        };
+  const totalWeeks = Math.max(1, Math.round(Number(fallback.totalWeeks) || 12));
+  const hoursPerWeek = Math.max(1, Math.round(Number(fallback.hoursPerWeek) || 8));
+  const careerSkill = career.skills[0]?.id ?? "communication";
+  const isSkill = (id: unknown): id is string => typeof id === "string" && Boolean(SKILL_MAP[id]);
+  const clean = (value: unknown, max: number) =>
+    String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const hoursFor = (type: string) => (type === "build" ? 6 : type === "practice" ? 2 : 3);
+  const xpFor = (type: string) => (type === "build" ? 60 : type === "practice" ? 40 : 30);
+
+  const ordered = input
+    .filter((phase) => phase && Array.isArray(phase.tasks) && phase.tasks.length > 0)
+    .slice(0, 6)
+    .sort((a, b) => (Number(a.startWeek) || 0) - (Number(b.startWeek) || 0));
+
+  // Tile the timeline across the phases instead of letting the first one swallow it.
+  // Each phase gets at least one week, phases stay in order and never overlap.
+  const phases: Roadmap["phases"] = [];
+  const usable = ordered.slice(0, Math.min(5, totalWeeks));
+  let cursor = 1;
+
+  usable.forEach((phase, phaseIndex) => {
+    const remaining = usable.length - phaseIndex - 1;
+    const rawStart = Math.round(Number(phase.startWeek) || 1);
+    const rawEnd = Math.round(Number(phase.endWeek) || rawStart);
+    const requested = Math.max(1, rawEnd - rawStart + 1);
+    const room = Math.max(1, totalWeeks - cursor - remaining);
+    const length =
+      phaseIndex === usable.length - 1 ? Math.max(1, totalWeeks - cursor + 1) : Math.min(requested, room);
+    const startWeek = cursor;
+    const endWeek = Math.min(totalWeeks, startWeek + length - 1);
+
+    const focusSkills = (Array.isArray(phase.focusSkills) ? phase.focusSkills : [])
+      .filter(isSkill)
+      .slice(0, 3);
+    const phaseSkill = focusSkills[0] ?? careerSkill;
+
+    const seen = new Set<string>();
+    const tasks: Task[] = [];
+
+    phase.tasks.slice(0, 10).forEach((task, taskIdx) => {
+      const title = clean(task?.title, 90);
+      if (!title) return;
+      const key = `${title.toLowerCase()}@${Math.round(Number(task?.week) || startWeek)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+
+      const rawType = String(task?.type ?? "");
+      const type = (rawType === "build" || rawType === "practice" ? rawType : "learn") as Task["type"];
+      const week = Math.min(endWeek, Math.max(startWeek, Math.round(Number(task?.week) || startWeek)));
+      const rawXp = Number(task?.xp);
+
+      tasks.push({
+        id: `${career.id}-ai-p${phases.length}-t${taskIdx}`,
+        title,
+        detail: clean(task?.detail, 320),
+        skillId: isSkill(task?.skillId) ? task.skillId : phaseSkill,
+        type,
+        week,
+        xp: Number.isFinite(rawXp) ? Math.min(120, Math.max(10, Math.round(rawXp))) : xpFor(type),
+        hours: hoursFor(type),
       });
-
-      return {
-        index: idx,
-        title: String(p.title || `Phase ${idx + 1}`),
-        startWeek: Number(p.startWeek) || 1,
-        endWeek: Number(p.endWeek) || Number(p.startWeek) || 1,
-        focusSkills: Array.isArray(p.focusSkills) ? p.focusSkills.map(String) : [],
-        outcome: String(p.outcome || ""),
-        milestoneProjectId: fallback.phases[idx]?.milestoneProjectId ?? null,
-        tasks,
-      };
     });
+
+    if (!tasks.length) return;
+
+    // Enforce the student's time budget per phase. Learn/practice tasks are dropped
+    // first; the build that produces evidence is always kept.
+    const budget = Math.max(1, (endWeek - startWeek + 1) * hoursPerWeek);
+    const cost = () => tasks.reduce((sum, task) => sum + task.hours, 0);
+    for (const droppable of ["learn", "practice"] as const) {
+      while (cost() > budget) {
+        const index = tasks.map((task) => task.type).lastIndexOf(droppable);
+        if (index === -1) break;
+        tasks.splice(index, 1);
+      }
+    }
+
+    if (!tasks.some((task) => task.type === "build")) {
+      const name = SKILL_MAP[phaseSkill]?.name ?? phaseSkill;
+      tasks.push({
+        id: `${career.id}-ai-p${phases.length}-t${tasks.length}`,
+        title: `Ship a small build with ${name}`,
+        detail: `Build one working artefact that uses ${name}, push it to GitHub, then write a three-line README explaining what was hard and what you would change.`,
+        skillId: phaseSkill,
+        type: "build",
+        week: endWeek,
+        xp: 60,
+        hours: 6,
+      });
+    }
+
+    phases.push({
+      index: phases.length,
+      title: clean(phase.title, 80) || `Phase ${phases.length + 1}`,
+      startWeek,
+      endWeek,
+      focusSkills: focusSkills.length ? focusSkills : [phaseSkill],
+      outcome: clean(phase.outcome, 240),
+      milestoneProjectId:
+        fallback.phases[phases.length]?.milestoneProjectId ?? fallback.phases[0]?.milestoneProjectId ?? null,
+      tasks,
+    });
+    cursor = endWeek + 1;
+  });
 
   if (!phases.length) return fallback;
 
+  // The plan must end on the student's timeline, never early or late.
+  phases[phases.length - 1].endWeek = totalWeeks;
+  phases.forEach((phase) => {
+    phase.tasks.forEach((task) => {
+      task.week = Math.min(phase.endWeek, Math.max(phase.startWeek, task.week));
+    });
+  });
+
   return {
     careerId: career.id,
-    totalWeeks: Number(fallback.totalWeeks) || 12,
+    totalWeeks,
     hoursPerWeek: fallback.hoursPerWeek,
     generatedBy: "ai",
-    summary: String(raw.summary || fallback.summary),
+    summary: clean(raw.summary, 400) || fallback.summary,
     phases,
   };
 }
@@ -156,8 +243,17 @@ export function offlineMentor(
   const topGaps = gaps.filter((g) => g.gap > 0).slice(0, 3);
   const gapList = topGaps.map((g) => `${g.skill.name} (you're at ${g.current}/5, need ${g.required}/5)`).join(", ");
 
-  if (/roadmap|plan|week|schedule|order/.test(text)) {
-    return `Your roadmap is built around ${role} and your ${profile.hoursPerWeek}h/week budget. Start at week 1 and do not skip ahead to the build tasks before the practice ones — that is where most people stall. Your first three priorities are ${gapList || "depth plus one public project"}. If a week slips, cut tasks, don't extend the plan.`;
+  if (/realistic|good enough|readiness|ready for|my level|chances/.test(text)) {
+    const open = gaps.filter((g) => g.gap > 0);
+    if (!career) return `Pick a target role in Careers first — then I can answer that against the role's actual requirements instead of guessing.`;
+    if (!open.length) {
+      return `Honestly: yes. Your measured skills already cover every core requirement for ${role}, so the bottleneck is evidence, not knowledge. At ${profile.hoursPerWeek}h/week, spend the next ${Math.min(6, profile.timelineWeeks)} weeks shipping two deployed projects and one written case study, then apply. More tutorials will not move you.`;
+    }
+    return `Honestly: yes, with a condition. ${open.length} gap${open.length === 1 ? "" : "s"} separate you from ${role}, and ${open[0].skill.name} matters most (you are at ${open[0].current}/5, the role needs ${open[0].required}/5). At ${profile.hoursPerWeek}h/week over ${profile.timelineWeeks} weeks you have roughly ${profile.hoursPerWeek * profile.timelineWeeks} hours — enough if you drop the low-priority gaps and finish one public project. The roadmap already makes that trade-off for you.`;
+  }
+  if (/roadmap|plan|week|schedule|order|focus/.test(text)) {
+    const first = gaps.filter((g) => g.gap > 0)[0];
+    return `Your roadmap is built around ${role} and your ${profile.hoursPerWeek}h/week budget. Start at week 1 and do not skip ahead to the build tasks before the practice ones — that is where most people stall. This week: ${first ? `close ground on ${first.skill.name} (${first.current}/5 → ${first.required}/5)` : "ship one public project"} in two ${Math.max(1, Math.round(profile.hoursPerWeek / 2))}-hour sessions. Your first three priorities are ${gapList || "depth plus one public project"}. If a week slips, cut tasks, don't extend the plan.`;
   }
   if (/project|portfolio|build|github/.test(text)) {
     return `For ${role}, two finished projects beat six half-built ones. Open the Projects tab and pick one at your level, then push it with a README that explains your decisions, not just your stack. The README is what actually gets read in a portfolio review.`;

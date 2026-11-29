@@ -747,11 +747,13 @@ export const INTERVIEW_PREP: Record<
       { name: "SQL screening", focus: "GROUP BY, joins, window functions" },
       { name: "Case study", focus: "Diagnose a metric change" },
       { name: "Tool round", focus: "Excel / dashboard build" },
+      { name: "Behavioural", focus: "Stakeholder pushback and prioritisation" },
     ],
     questions: [
       { q: "Difference between INNER, LEFT and FULL joins?", hint: "Keep only matches / keep all left rows / keep everything." },
       { q: "How do you check a dashboard is trustworthy?", hint: "Reconcile with source of truth, check row counts, confirm definitions." },
       { q: "Explain a metric you'd use to measure feature adoption.", hint: "Adoption rate = weekly active users of feature / eligible active users." },
+      { q: "Two teams report conflicting numbers for the same metric. What do you do?", hint: "Compare definitions, denominators, filters and time windows before assuming either is wrong." },
     ],
     resources: [
       { title: "Mode SQL Tutorial", url: "https://mode.com/sql-tutorial" },
@@ -800,11 +802,13 @@ export const INTERVIEW_PREP: Record<
       { name: "JS + fundamentals", focus: "Language, HTTP, browser basics" },
       { name: "Machine coding", focus: "Full feature: UI + API + storage" },
       { name: "System design", focus: "Scale a simple app, caching, auth" },
+      { name: "Behavioural", focus: "Ownership, debugging stories, collaboration" },
     ],
     questions: [
       { q: "Design a to-do app for 100k users — walk me through it.", hint: "Client, API layer, database schema, caching, auth, deploy." },
       { q: "How do you keep frontend and backend types in sync?", hint: "Shared types or generated clients from an OpenAPI schema." },
       { q: "What breaks first when traffic spikes?", hint: "Usually the database. Connection pooling, caching, indexes." },
+      { q: "A user reports a bug you cannot reproduce. What do you do?", hint: "Get their environment and exact steps, check error tracking and logs, reproduce with their data, then narrow it with instrumentation." },
     ],
     resources: [
       { title: "fullstackopen.com", url: "https://fullstackopen.com/en/" },
@@ -816,11 +820,13 @@ export const INTERVIEW_PREP: Record<
       { name: "Dart/JS fundamentals", focus: "Language + async" },
       { name: "App build round", focus: "Screen with state and API call" },
       { name: "Platform knowledge", focus: "Lifecycle, permissions, store release" },
+      { name: "Behavioural", focus: "Shipping under constraints and ownership" },
     ],
     questions: [
       { q: "How do you handle offline mode?", hint: "Local cache as source of truth, queued mutations, conflict resolution." },
       { q: "Explain the widget/element tree in Flutter.", hint: "Immutable config describing elements that manage render objects." },
       { q: "How do you reduce app size?", hint: "Tree-shaking icons, splitting ABIs, removing unused assets." },
+      { q: "A release deadline slips. How do you decide what to cut?", hint: "Protect the core flow, cut polish and non-essential scope, ship behind a flag, and tell stakeholders early." },
     ],
     resources: [
       { title: "Flutter Docs", url: "https://docs.flutter.dev/" },
@@ -832,11 +838,13 @@ export const INTERVIEW_PREP: Record<
       { name: "Linux troubleshooting", focus: "Processes, networking, logs" },
       { name: "CI/CD design", focus: "Build a pipeline for a given app" },
       { name: "Cloud + IaC", focus: "Terraform basics, cost and security" },
+      { name: "Incident review", focus: "Postmortems, on-call judgement, ownership" },
     ],
     questions: [
       { q: "A service is down. Walk me through your first ten minutes.", hint: "Check status page, recent deploys, logs, metrics, then roll back if needed." },
       { q: "Difference between a container and a VM?", hint: "Shared kernel vs full OS; containers start faster and are more portable." },
       { q: "How do you keep secrets out of a pipeline?", hint: "Secret manager, OIDC to the cloud, never committed files." },
+      { q: "What makes a postmortem useful rather than a blame session?", hint: "A timeline, impact, contributing causes, and owned action items — with no individual blamed." },
     ],
     resources: [
       { title: "Docker — Get started", url: "https://docs.docker.com/get-started/" },
@@ -848,11 +856,13 @@ export const INTERVIEW_PREP: Record<
       { name: "Cloud fundamentals", focus: "Compute, storage, networking, IAM" },
       { name: "Architecture case", focus: "Design a cost-aware scalable setup" },
       { name: "Hands-on lab", focus: "Deploy something live" },
+      { name: "Security & cost", focus: "IAM boundaries and budget guardrails" },
     ],
     questions: [
       { q: "S3 vs EBS vs EFS?", hint: "Object storage / block volume attached to one instance / shared network filesystem." },
       { q: "How do you design for high availability?", hint: "Multiple AZs, health checks, stateless app tier, managed DB failover." },
       { q: "How would you cut cloud costs by 30%?", hint: "Right-sizing, reserved capacity, storage lifecycle, killing idle resources." },
+      { q: "How do you give an application least-privilege access to one bucket?", hint: "A dedicated role scoped to that resource, no wildcard actions, short-lived credentials via instance roles or OIDC." },
     ],
     resources: [
       { title: "AWS Skill Builder (free)", url: "https://skillbuilder.aws/" },
@@ -864,11 +874,13 @@ export const INTERVIEW_PREP: Record<
       { name: "Networking & OS basics", focus: "TCP/IP, DNS, Linux permissions" },
       { name: "Threat analysis", focus: "Read logs, identify an attack" },
       { name: "Report writing", focus: "Explain a finding and its fix" },
+      { name: "Behavioural", focus: "Ethics, escalation and communicating risk" },
     ],
     questions: [
       { q: "Difference between IDS and IPS?", hint: "Detection only vs detection plus blocking." },
       { q: "What is SQL injection and how do you prevent it?", hint: "Parameterised queries, least-privilege DB users, input validation." },
       { q: "How would you respond to a suspected breach?", hint: "Contain, preserve evidence, eradicate, recover, then document lessons." },
+      { q: "You find a critical vulnerability in production. What are your first three actions?", hint: "Assess exposure, contain and notify per policy, preserve evidence — then fix and verify." },
     ],
     resources: [
       { title: "TryHackMe", url: "https://tryhackme.com/" },
@@ -881,11 +893,13 @@ export const INTERVIEW_PREP: Record<
       { name: "Analytics case", focus: "Metric dropped — diagnose" },
       { name: "Prioritisation", focus: "Pick what to build next with constraints" },
       { name: "Behavioural", focus: "Conflict, influence, ambiguity" },
+      { name: "Execution", focus: "Specs, trade-offs, working with engineering" },
     ],
     questions: [
       { q: "How would you improve WhatsApp for students?", hint: "Pick a segment, name a pain, propose a scoped solution, define success metric." },
       { q: "How do you prioritise a roadmap?", hint: "Impact vs effort, alignment to strategy, and explicit trade-off reasoning." },
       { q: "North Star metric for a study app?", hint: "Something like weekly active study sessions completed." },
+      { q: "How do you write a spec engineers can actually build?", hint: "Problem, user, scope, explicit non-goals, success metric, edge cases, open questions." },
     ],
     resources: [
       { title: "Lenny's Newsletter (free posts)", url: "https://www.lennysnewsletter.com/" },
@@ -897,11 +911,13 @@ export const INTERVIEW_PREP: Record<
       { name: "Portfolio review", focus: "Process, not just pretty screens" },
       { name: "Design challenge", focus: "Improve a flow in 45 minutes" },
       { name: "Collaboration", focus: "How you work with engineers" },
+      { name: "Behavioural", focus: "Feedback, iteration, cross-functional work" },
     ],
     questions: [
       { q: "Walk me through your favourite project.", hint: "Problem → research → options → decision → outcome." },
       { q: "How do you know a design is good?", hint: "It solves the stated problem and you can point to evidence." },
       { q: "How do you handle engineering pushback on a design?", hint: "Separate intent from implementation, propose the cheapest way to preserve intent." },
+      { q: "How do you test a design before anyone builds it?", hint: "A cheap prototype, five users, task-based prompts — fix the biggest hesitation first." },
     ],
     resources: [
       { title: "Laws of UX", url: "https://lawsofux.com/" },
