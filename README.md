@@ -1,9 +1,5 @@
 # 🧭 PathForge — AI-Powered Career Development Platform
 
-> Built for the **UnsaidTalks AI-Powered Career Development Platform** hackathon (29 Nov 2026).
-
-### 🔗 [**Try it live → pathforge-wy11l0.freebuff.site**](https://pathforge-wy11l0.freebuff.site)
-
 No sign-up, no setup. Open the link and complete the 4-step onboarding (about 60 seconds) to get a full career plan.
 
 PathForge takes a student from *"I don't know what to do with my career"* to *"here is exactly what I'm doing this week, and why."*
@@ -15,8 +11,6 @@ It measures your skills instead of asking you to guess, finds the real gap to a 
 ## 🎥 Demo video
 
 > **LIVE WALKTHROUGH:** `<paste your Google Drive screen-recording link here>`
->
-> Recording script is in [`DEMO.md`](./DEMO.md) — it covers every feature in under 5 minutes.
 
 ---
 
@@ -82,7 +76,19 @@ Then it keeps going:
 
 Every AI response is **validated and merged** (`mergeAIRoadmap`) before use — malformed or missing data falls back to the deterministic engine, so a model failure can never break the product.
 
-**AI tools used during development:** Claude (via Freebuff) for implementation support. No other AI services are called at runtime beyond the model provider above.
+## 🤖 AI tools used & their contribution
+
+**In the product (runtime):** Google Gemini (default `gemini-3.5-flash-lite`, automatic
+fallback to `gemini-3.6-flash`) or OpenAI (`gpt-4o-mini`), whichever key is configured.
+Called server-side only. Used for the personalised roadmap, the context-aware AI Mentor
+and the dashboard insight. All model output is validated before use, and the app falls
+back to a built-in engine if the model fails.
+
+**During development:**
+- Claude (via Freebuff): implementation support while building the app.
+- Claude (Anthropic): final audit, bug fixes (onboarding skill handling, skill-check
+  result display, deploy script) and browser-based testing of the main user flows.
+- ChatGPT: used as a reference while researching and planning.
 
 ---
 
