@@ -31,9 +31,11 @@ export default function Onboarding({ onDone, editMode = false }: { onDone: () =>
   // Skills are staged locally so "Cancel" in edit mode cannot silently change the profile.
   const [skills, setLocalSkills] = useState<Record<string, number>>(state.profile.skills);
 
+  // Includes the staged skills: role recommendations must reflect what the student
+  // just selected, not the (possibly empty) skills still saved in the store.
   const draft: Profile = useMemo(
-    () => ({ ...state.profile, name, education, year, interests, goalText, hoursPerWeek: hours, timelineWeeks: weeks }),
-    [state.profile, name, education, year, interests, goalText, hours, weeks]
+    () => ({ ...state.profile, name, education, year, interests, goalText, skills, hoursPerWeek: hours, timelineWeeks: weeks }),
+    [state.profile, name, education, year, interests, goalText, skills, hours, weeks]
   );
 
   const matches = useMemo(() => matchCareers(draft).slice(0, 4), [draft]);
@@ -220,7 +222,7 @@ export default function Onboarding({ onDone, editMode = false }: { onDone: () =>
             <div className="space-y-4">
               {DOMAINS.map((d) => {
                 const domainSkills = SKILLS.filter((s) => s.domain === d.id);
-                const picked = domainSkills.filter((s) => (state.profile.skills[s.id] ?? 0) > 0).length;
+                const picked = domainSkills.filter((s) => (skills[s.id] ?? 0) > 0).length;
                 return (
                   <div key={d.id}>
                     <div className="mb-2 flex items-center justify-between">

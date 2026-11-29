@@ -132,7 +132,8 @@ export default function Assess() {
           <div className="flex flex-wrap justify-center gap-1.5">
             {skills.map((s) => (
               <span key={s.id} className="chip">
-                {s.name} · {levelLabel(result.level)}
+                {/* Show the level actually stored (blended with the self-rating), not the raw quiz score. */}
+                {s.name} · {levelLabel(state.profile.skills[s.id] ?? result.level)}
               </span>
             ))}
           </div>

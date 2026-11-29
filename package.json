@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:worker": "esbuild worker/index.js --bundle --format=esm --platform=neutral --outfile=worker/bundle.js",
-    "deploy": "npm run build && npm run build:worker && wrangler deploy",
+    "deploy": "npm run build && npm run build:worker && npx wrangler deploy",
     "test:e2e": "node audit/e2e.mjs",
     "test:data": "esbuild audit/data-check.ts --bundle --platform=node --format=esm --outfile=audit/.tmp/data.mjs && node audit/.tmp/data.mjs",
     "test:ai": "esbuild audit/ai-merge-check.ts --bundle --platform=node --format=esm --outfile=audit/.tmp/ai.mjs && node audit/.tmp/ai.mjs",
