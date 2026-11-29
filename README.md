@@ -10,8 +10,7 @@ It measures your skills instead of asking you to guess, finds the real gap to a 
 
 ## 🎥 Demo video
 
-> **LIVE WALKTHROUGH:** https://drive.google.com/file/d/1-tO8OpxCjPM6eZQzn3hv_KUXsUJfvX8z/view?usp=drive_link
-
+> **LIVE WALKTHROUGH:**https://drive.google.com/file/d/1uTA1rtf4jMgEOqOZ50SzkMTKNPqEi5gi/view?usp=drivesdk
 ---
 
 ## The problem, in one line
